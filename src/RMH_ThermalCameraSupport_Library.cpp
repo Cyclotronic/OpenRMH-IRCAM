@@ -3201,6 +3201,13 @@ void RMH_IRThermalCamera_ThermalCameraInitialConnectionEvents_Pool4() {
 		IRCamera.FrameHeightPixelOffset = _SupporteredeThermalCameraPool6_FrameHeightPixelOffset;
 	}
 
+	// Pool 7 (HIKMICRO Mini3): the raw rows start at the top of the frame - Pool 4's 194 row offset would skip
+	// two thirds of the image and read the metadata and zero rows as image data instead.
+	if (IRCamera.ThermalCameraSupportPool == _SupportedThermalCameras_Pool_7) {
+		IRCamera.FrameWidthPixelOffset = _SupporteredeThermalCameraPool7_FrameWidthPixelOffset;
+		IRCamera.FrameHeightPixelOffset = _SupporteredeThermalCameraPool7_FrameHeightPixelOffset;
+	}
+
 	// Write GUI status message
 	RMH_Winforms_RichTextBox_WriteLine(GlobalVariables::GlobalGUIInfoTextArea, "Reading The Thermal Camera Temperature Configuration...", _StatusMessageType_Normal);
 	// Read the internal configuration parameters of the camera
