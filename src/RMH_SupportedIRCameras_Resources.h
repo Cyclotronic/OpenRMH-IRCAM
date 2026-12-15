@@ -25,6 +25,7 @@
 #define _FixedThermalCameraFrame_AspectRatio_Pool_3      1.33333333
 #define _FixedThermalCameraFrame_AspectRatio_Pool_4      1.33333333
 #define _FixedThermalCameraFrame_AspectRatio_Pool_6      1.33333333
+#define _FixedThermalCameraFrame_AspectRatio_Pool_7      1.33333333
 
 // Camera pool timing constants reference macros
 #define _ThermalCameraShutter_CloseTimeMs                500
@@ -50,6 +51,7 @@
 #define _SupportedThermalCameras_Pool_4                   4
 #define _SupportedThermalCameras_Pool_5                   5
 #define _SupportedThermalCameras_Pool_6                   6
+#define _SupportedThermalCameras_Pool_7                   7
 
 // Thermal camera temperature range reference macros 
 #define _ThermalCamera_TemperatureRange_HighRange         1
@@ -83,6 +85,7 @@
 #define _SupportedThermalCamera_LODESTARL2                24
 #define _SupportedThermalCamera_ThermalMasterP3           25
 #define _SupportedThermalCamera_ThermalMasterTHOR001      26
+#define _SupportedThermalCamera_HIKMICROMini3             27
 
 // Reference macros for whether a thermal camera supports a higher temperature range
 #define _SupportedThermalCamera_InfiRayT2L_SupportsHighRange                false      
@@ -110,6 +113,7 @@
 #define _SupportedThermalCamera_LODESTARL2_SupportsHighRange                true     
 #define _SupportedThermalCamera_ThermalMasterP3_SupportsHighRange           true
 #define _SupportedThermalCamera_ThermalMasterTHOR001_SupportsHighRange      false // Unknown - not yet verified against real hardware
+#define _SupportedThermalCamera_HIKMICROMini3_SupportsHighRange             false // Unknown - no range switch command known for this camera yet
 
 // Supported thermal camera frame rate reference macros
 #define _SupportedThermalCamera_InfiRayT2L_FrameRate                25.0      
@@ -137,6 +141,7 @@
 #define _SupportedThermalCamera_LODESTARL2_FrameRate                25.0  
 #define _SupportedThermalCamera_ThermalMasterP3_FrameRate           25.0
 #define _SupportedThermalCamera_ThermalMasterTHOR001_FrameRate      25.0
+#define _SupportedThermalCamera_HIKMICROMini3_FrameRate             50.0  // The 384 x 292 YUY2 mode is only offered at 50 fps
 
 // -------------------- Supported IR Camera Pool 1 Reference Macros --------------------- //
 
@@ -217,6 +222,33 @@
 // bytes, confirmed against real hardware.
 #define _SupporteredeThermalCameraPool6_RawFrameSizeBytes                98314
 
+// -------------------- Supported IR Camera Pool 7 Reference Macros --------------------- //
+
+// HIKMICRO Mini3 (Pool 7): a standard UVC device (usbvideo.sys, USB 2BDF:0102) that registers with Windows
+// as "UVC Camera". Its sensor is 384 x 288. Besides normal video (NV12 384 x 288, MJPEG, H.264) it offers
+// several YUY2 modes that carry more rows than the sensor has - 384 x 292, 384 x 330, 384 x 512, 384 x 590
+// and 384 x 600, all at 50 fps - which hold raw 16 bit sensor data rather than a picture. Pool 7 opens the
+// smallest of them, 384 x 292, assumed to be 288 rows of raw 16 bit pixel values followed by 4 rows of
+// metadata (292 - 384 / 1.333 = 4, so FrameMetadataSize works out without any special case).
+// Confirmed against raw captures (ffmpeg -f dshow ... -f rawvideo): rows 0 - 287 are the raw image, rows 288 - 289
+// hold metadata and rows 290 - 291 are zero.
+#define _SupporteredeThermalCameraPool7_SensorWidthWithThermalData       384
+#define _SupporteredeThermalCameraPool7_SensorHeightWithThermalData      292
+#define _SupporteredeThermalCameraPool7_FrameWidthPixelOffset            0
+#define _SupporteredeThermalCameraPool7_FrameHeightPixelOffset           0
+
+// Raw pixel value to temperature: Raw = A + B * L(T), where L(T) is the black body radiance [W / (m^2 sr)] integrated
+// over 8 - 14 um (see RMH_IRThermalCamera_Pool7_RawToCelsius()). A and B were fitted to four HIKMICRO Analyzer
+// readings of one scene (20.5, 22.0, 30.0 and 102.5 C, its default emissivity) captured 18 s apart from the raw
+// frames: the fit is within 0.15 C over that range. Above about 100 C it is an extrapolation of the same physics,
+// not yet checked. A drifts with the camera's own temperature (about 0.5 C between two captures minutes apart);
+// the user's temperature correction setting can compensate until that drift is understood.
+#define _SupporteredeThermalCameraPool7_RawOffsetA                       2321.95117332
+#define _SupporteredeThermalCameraPool7_RawScaleB                        56.23029433
+// Temperature span of the raw-to-temperature table; raw values outside it are clamped to its ends
+#define _SupporteredeThermalCameraPool7_TableMinimumCelsius              -40.0
+#define _SupporteredeThermalCameraPool7_TableMaximumCelsius              700.0
+
 // ------------------- Supported IR Camera Device Names & Manufacturers -------------------- //
 
 // Supported thermal camera model names ->
@@ -246,7 +278,8 @@ static std::vector<std::string> SupportedCamerasModelNames = { "Snapshot Analysi
                                                                "Victor 328B", 
                                                                "LODESTAR L2",
                                                                "Thermal Master P3",
-                                                               "Thermal Master THOR001"};
+                                                               "Thermal Master THOR001",
+                                                               "HIKMICRO Mini3"};
 
 // The camera selection ComboBox is not populated from SupportedCamerasModelNames directly - it is populated
 // in the order below instead, so that adding a new camera only ever means appending a new macro index and a
@@ -385,6 +418,9 @@ static std::vector<std::string> ThermalMasterP3DeviceNames = { "P3" };
 
 // Supported camera device names - Thermal Master THOR001 - supported pool 6
 static std::vector<std::string> ThermalMasterTHOR001DeviceNames = { "THOR001" };
+
+// Supported camera device names - HIKMICRO Mini3 - supported pool 7
+static std::vector<std::string> HIKMICROMini3DeviceNames = { "UVC Camera" };
 
 // ------------------------------------------------------------------------------------------ //
 

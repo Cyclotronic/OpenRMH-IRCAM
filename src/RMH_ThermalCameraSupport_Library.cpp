@@ -268,6 +268,15 @@ void RMH_IRThermalCamera_OpenIRCameraDevice(unsigned char IRCameraDeviceIndex, u
 
 		break;
 
+		// Supported camera pool 7
+		case _SupportedThermalCameras_Pool_7:
+
+			// Open the selected video capture device in its 384 x 292 YUY2 mode - supported camera pool 7 (HIKMICRO Mini3).
+			// This mode carries raw 16 bit sensor data instead of a picture - see RMH_SupportedIRCameras_Resources.h
+			IRThermalCamera.open(IRThermalCameraDeivceList[IRCameraDeviceIndex], _SupporteredeThermalCameraPool7_SensorWidthWithThermalData, _SupporteredeThermalCameraPool7_SensorHeightWithThermalData);
+
+		break;
+
 	}
 
 	// Configure the camera to the default temperature range
@@ -283,6 +292,7 @@ void RMH_IRThermalCamera_CalibrateIRCamera(unsigned short SupportedCameraPool) {
 	// This routine performs an IR camera shutter calibration
 
 	// Which supported camera pool is selected
+	// pool-coverage: skip 7 - no shutter (NUC) command is known for the HIKMICRO Mini3 yet
 	switch (SupportedCameraPool) {
 
 		// Supported camera pool 1
@@ -343,6 +353,7 @@ void RMH_IRThermalCamera_SetIRCameraTemperatureRange(unsigned int TemperatureRan
 	 */
 
 	 // Which supported camera pool is selected
+	// pool-coverage: skip 7 - no range switch command is known for the HIKMICRO Mini3 yet
 	switch (SupportedCameraPool) {
 
 		// Supported camera pool 1
@@ -598,9 +609,9 @@ void RMH_IRThermalCamera_InitIRCameraConstants(ThermalCameraDevice::IRCameraDevi
 
 		break;
 
-		// ------------------------------------ Supported Camera Pool 4 (and Pool 5/6 - identical frame layout) ------------------------------------ //
+		// ------------------------------------ Supported Camera Pool 4 (and Pool 5/6/7 - identical frame layout) ---------------------------------- //
 
-		case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6:
+		case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
 			// Set metadata index 1
 			CameraStatus->MetaData1Index = CameraStatus->FrameWidth * (CameraStatus->FrameHeight - CameraStatus->FrameMetadataSize);
@@ -662,6 +673,7 @@ ThermalCameraDevice::IRCameraDeviceFormat RMH_IRThermalCamera_ConnectToThermalCa
 		case _SupportedThermalCamera_LODESTARL2:        CameraStatus.ThermalCameraSupportPool = _SupportedThermalCameras_Pool_2; CameraDeviceNamesPointer = LODESTARL2DeviceNames;			CameraStatus.FrameRate = _SupportedThermalCamera_LODESTARL2_FrameRate; break;
 		case _SupportedThermalCamera_ThermalMasterP3:   CameraStatus.ThermalCameraSupportPool = _SupportedThermalCameras_Pool_5; CameraDeviceNamesPointer = ThermalMasterP3DeviceNames;		CameraStatus.FrameRate = _SupportedThermalCamera_ThermalMasterP3_FrameRate; break;
 		case _SupportedThermalCamera_ThermalMasterTHOR001: CameraStatus.ThermalCameraSupportPool = _SupportedThermalCameras_Pool_6; CameraDeviceNamesPointer = ThermalMasterTHOR001DeviceNames;	CameraStatus.FrameRate = _SupportedThermalCamera_ThermalMasterTHOR001_FrameRate; break;
+		case _SupportedThermalCamera_HIKMICROMini3:     CameraStatus.ThermalCameraSupportPool = _SupportedThermalCameras_Pool_7; CameraDeviceNamesPointer = HIKMICROMini3DeviceNames;			CameraStatus.FrameRate = _SupportedThermalCamera_HIKMICROMini3_FrameRate; break;
 
 	}
 
@@ -834,6 +846,7 @@ ThermalCameraDevice::IRCameraDeviceFormat RMH_IRThermalCamera_ConnectToThermalCa
 				case _SupportedThermalCameras_Pool_3: CameraStatus.FrameMetadataSize = round((float)CameraStatus.FrameHeight - (float)CameraStatus.FrameWidth / (float)_FixedThermalCameraFrame_AspectRatio_Pool_3); break;
 				case _SupportedThermalCameras_Pool_4: CameraStatus.FrameMetadataSize = round((float)CameraStatus.FrameHeight - (float)CameraStatus.FrameWidth / (float)_FixedThermalCameraFrame_AspectRatio_Pool_4); break;
 				case _SupportedThermalCameras_Pool_6: CameraStatus.FrameMetadataSize = round((float)CameraStatus.FrameHeight - (float)CameraStatus.FrameWidth / (float)_FixedThermalCameraFrame_AspectRatio_Pool_6); break;
+				case _SupportedThermalCameras_Pool_7: CameraStatus.FrameMetadataSize = round((float)CameraStatus.FrameHeight - (float)CameraStatus.FrameWidth / (float)_FixedThermalCameraFrame_AspectRatio_Pool_7); break;
 
 			}
 
@@ -946,8 +959,8 @@ double RMH_IRThermalCamera_ConvertYUY2To14BitThermalDataArray(ThermalCameraDevic
 
 		break;
 
-		// Supported camera pools 2, 4, 5 and 6
-		case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6:
+		// Supported camera pools 2, 4, 5, 6 and 7
+		case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
 			// Convert only the metadata area
 			IRCamera->FrameHeight = IRCamera->FrameHeight;
@@ -1131,6 +1144,93 @@ void RMH_IRThermalCamera_Convert14BitThermalDataArrayToYUY2(unsigned short* Ther
 
 // --------------------------------- Thermal Camera Pool-Specific Image Processing Routine -------------------------------- //
 
+// ---------------------------- Pool 7 (HIKMICRO Mini3) Raw Value To Temperature Conversion ---------------------------- //
+
+// The Mini3's raw value grows with the infrared power the pixel receives, not with temperature: it is linear in the
+// black body radiance integrated over the 8 - 14 um band, Raw = A + B * L(T). The routine below inverts that through a
+// 65536 entry table (one entry per possible raw value), built once on first use.
+static double Pool7RawToCelsiusTable[65536];
+static bool Pool7RawToCelsiusTableReady = false;
+
+static double RMH_IRThermalCamera_Pool7_BandRadiance(double TemperatureKelvin) {
+
+	// This routine returns the black body radiance [W / (m^2 sr)] integrated over the 8 - 14 um band (trapezoidal rule)
+
+	const double PlanckConstant = 6.62607015e-34;
+	const double SpeedOfLight = 2.99792458e8;
+	const double BoltzmannConstant = 1.380649e-23;
+	const int NumberOfSteps = 200;
+	const double LambdaStart = 8.0e-6;
+	const double LambdaStep = (14.0e-6 - 8.0e-6) / NumberOfSteps;
+	double Sum = 0.0;
+
+	// Integrate Planck's law over the band
+	for (int i = 0; i <= NumberOfSteps; i++) {
+
+		double Lambda = LambdaStart + i * LambdaStep;
+		double Radiance = 2.0 * PlanckConstant * SpeedOfLight * SpeedOfLight / pow(Lambda, 5) / (exp(PlanckConstant * SpeedOfLight / (Lambda * BoltzmannConstant * TemperatureKelvin)) - 1.0);
+		Sum = Sum + ((i == 0 || i == NumberOfSteps) ? 0.5 * Radiance : Radiance);
+
+	}
+
+	// Return the band radiance
+	return Sum * LambdaStep;
+
+}
+
+static void RMH_IRThermalCamera_Pool7_BuildRawToCelsiusTable() {
+
+	// This routine fills Pool7RawToCelsiusTable: for every raw value it finds the temperature whose band radiance
+	// gives that raw value, by walking up a temperature grid (the band radiance only ever increases with temperature)
+
+	const double GridStartKelvin = _SupporteredeThermalCameraPool7_TableMinimumCelsius + 273.15;
+	const double GridStopKelvin = _SupporteredeThermalCameraPool7_TableMaximumCelsius + 273.15;
+	const double GridStepKelvin = 0.05;
+	double LowerKelvin = GridStartKelvin;
+	double LowerRaw = _SupporteredeThermalCameraPool7_RawOffsetA + _SupporteredeThermalCameraPool7_RawScaleB * RMH_IRThermalCamera_Pool7_BandRadiance(LowerKelvin);
+	double UpperKelvin = LowerKelvin + GridStepKelvin;
+	double UpperRaw = _SupporteredeThermalCameraPool7_RawOffsetA + _SupporteredeThermalCameraPool7_RawScaleB * RMH_IRThermalCamera_Pool7_BandRadiance(UpperKelvin);
+
+	// Loop through every possible raw value
+	for (unsigned int RawValue = 0; RawValue < 65536; RawValue++) {
+
+		// Raw values below the bottom of the grid are clamped to its lowest temperature
+		if (RawValue <= LowerRaw) { Pool7RawToCelsiusTable[RawValue] = GridStartKelvin - 273.15; continue; }
+
+		// Move up the grid until the raw value lies inside the current step
+		while (RawValue > UpperRaw && UpperKelvin < GridStopKelvin) {
+
+			LowerKelvin = UpperKelvin; LowerRaw = UpperRaw;
+			UpperKelvin = UpperKelvin + GridStepKelvin;
+			UpperRaw = _SupporteredeThermalCameraPool7_RawOffsetA + _SupporteredeThermalCameraPool7_RawScaleB * RMH_IRThermalCamera_Pool7_BandRadiance(UpperKelvin);
+
+		}
+
+		// Raw values above the top of the grid are clamped to its highest temperature
+		if (RawValue > UpperRaw) { Pool7RawToCelsiusTable[RawValue] = GridStopKelvin - 273.15; continue; }
+
+		// Interpolate linearly inside the step
+		Pool7RawToCelsiusTable[RawValue] = LowerKelvin + (RawValue - LowerRaw) / (UpperRaw - LowerRaw) * GridStepKelvin - 273.15;
+
+	}
+
+	// The table is ready
+	Pool7RawToCelsiusTableReady = true;
+
+}
+
+double RMH_IRThermalCamera_Pool7_RawToCelsius(unsigned short RawValue) {
+
+	// This routine returns the temperature [C] of a raw Mini3 pixel value (before the user's temperature correction)
+
+	// Build the table the first time it is needed
+	if (Pool7RawToCelsiusTableReady == false) { RMH_IRThermalCamera_Pool7_BuildRawToCelsiusTable(); }
+
+	// Return the temperature
+	return Pool7RawToCelsiusTable[RawValue];
+
+}
+
 void RMH_IRThermalCamera_LinearAutomaticGainControlTemp(unsigned short* ThermalData, unsigned short* GainGrayscale, unsigned int FrameWidth, unsigned int FrameHeight, double MaxOutPixelVal, double MinOutPixelVal, double MaxInPixelVal, double MinInPixelVal, float TempUnitScaleFactor, float TempUnitOffsetFactor) {
 
 	// Write the background palette RGB values to the output array pointer
@@ -1199,6 +1299,22 @@ void RMH_IRThermalCamera_LinearAutomaticGainControlTemp(unsigned short* ThermalD
 			PixelValue2 = (*(ThermalData + i + 1) / 10.0) - 273.15;
 			PixelValue3 = (*(ThermalData + i + 2) / 10.0) - 273.15;
 			PixelValue4 = (*(ThermalData + i + 3) / 10.0) - 273.15;
+
+			// Compensate for the temperature correction
+			PixelValue1 = PixelValue1 + IRCamera.TemperatureCorrectionSetting;
+			PixelValue2 = PixelValue2 + IRCamera.TemperatureCorrectionSetting;
+			PixelValue3 = PixelValue3 + IRCamera.TemperatureCorrectionSetting;
+			PixelValue4 = PixelValue4 + IRCamera.TemperatureCorrectionSetting;
+
+		}
+		else if (IRCamera.ThermalCameraSupportPool == _SupportedThermalCameras_Pool_7) {
+
+			// Pool 7 (HIKMICRO Mini3): raw value to temperature through the band radiance table - see
+			// RMH_IRThermalCamera_Pool7_RawToCelsius(). No environmental correction factor is applied yet.
+			PixelValue1 = RMH_IRThermalCamera_Pool7_RawToCelsius(*(ThermalData + i));
+			PixelValue2 = RMH_IRThermalCamera_Pool7_RawToCelsius(*(ThermalData + i + 1));
+			PixelValue3 = RMH_IRThermalCamera_Pool7_RawToCelsius(*(ThermalData + i + 2));
+			PixelValue4 = RMH_IRThermalCamera_Pool7_RawToCelsius(*(ThermalData + i + 3));
 
 			// Compensate for the temperature correction
 			PixelValue1 = PixelValue1 + IRCamera.TemperatureCorrectionSetting;
@@ -1305,7 +1421,16 @@ ROIAreaPixelInfoFormat RMH_IRThermalCamera_ReadROIAreaPixelInfoInsideFrameArea(T
 				PixelTempValue = (PixelValue * 0.015625) - 273.15;
 				// Compensate for the environmental contribution to the temperature calculations
 				PixelTempValue = PixelTempValue * IRCamera->ObjectEnvirTempCorrectionFactor + IRCamera->ObjectEnvirTempCorrectionOffset;
-				// Compensate for the temperature correction 
+				// Compensate for the temperature correction
+				PixelTempValue = PixelTempValue + IRCamera->TemperatureCorrectionSetting;
+
+			}
+			// Applies to pool 7 (HIKMICRO Mini3)
+			else if (SupportedCameraPool == _SupportedThermalCameras_Pool_7) {
+
+				// Raw value to temperature through the band radiance table - see RMH_IRThermalCamera_Pool7_RawToCelsius()
+				PixelTempValue = RMH_IRThermalCamera_Pool7_RawToCelsius(PixelValue);
+				// Compensate for the temperature correction
 				PixelTempValue = PixelTempValue + IRCamera->TemperatureCorrectionSetting;
 
 			}
@@ -1461,8 +1586,8 @@ void RMH_IRThermalCamera_ReadCalFrameMetaData(unsigned short* ThermalData, Therm
 
 		break;
 
-		// Supported camera pools 4, 5 and 6
-		case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6:
+		// Supported camera pools 4, 5, 6 and 7
+		case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
 			// Read and calculate the IR camera detector temperature - not supported yet! (Must be 1!!)
 			IRCamera->temp_fpa_Raw = 1;
@@ -1500,6 +1625,7 @@ void RMH_IRThermalCamera_ReadCalibrationParameters(unsigned short* ThermalData, 
 	unsigned int MetaCal16BitSizeOffset = 2;
 
 	// Which supported camera pool is selected
+	// pool-coverage: skip 7 - pool 7 converts raw values directly, it has no look-up table calibration data
 	switch (SupportedCameraPool) {
 
 		// Supported camera pool 1
@@ -1622,9 +1748,11 @@ void RMH_IRThermalCamera_ReadCameraConfigParameters(unsigned short* ThermalData,
 
 		break;
 
-		// Supported camera pool 6
-		case _SupportedThermalCameras_Pool_6:
+		// Supported camera pools 6 and 7
+		case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
+			// Pool 7 (HIKMICRO Mini3): its settings are not known to be readable from the frame either, so the same
+			// fixed defaults are used for it.
 			// The camera has no emissivity/atmospheric correction settings at all - not in its raw frame
 			// data, and not exposed anywhere in the vendor's own app either (confirmed: there is no such
 			// setting in "TM THOR"). The raw pixel value is used as-is (see
@@ -1664,6 +1792,7 @@ void RMH_IRThermalCamera_WriteCameraConfigParameter(unsigned int ParameterAddres
 	unsigned char* DataPointer = (unsigned char*)&ParameterValue;
 
 	// Which supported camera pool is selected
+	// pool-coverage: skip 7 - the HIKMICRO Mini3 has no known writable configuration registers
 	switch (SupportedCameraPool) {
 
 		// Supported camera pool 1
@@ -1712,6 +1841,7 @@ void RMH_IRThermalCamera_SaveConfigParametersToCamera(ThermalCameraDevice::IRCam
 	// to the internal memory of the camera.
 
 	// Which supported camera pool is selected
+	// pool-coverage: skip 7 - the HIKMICRO Mini3 has no known writable configuration registers
 	switch (SupportedCameraPool) {
 
 		// Supported camera pools 1 and 3
@@ -1905,8 +2035,8 @@ void RMH_IRThermalCamera_GenerateThermoGrapicLookUpTable(ThermalCameraDevice::IR
 			
 		break;
 
-		// Supported camera pools 2, 4, 5 and 6
-		case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6:
+		// Supported camera pools 2, 4, 5, 6 and 7
+		case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
 			// Calculate the reflected contribution from atmospheric water vapor
 			Omega = RMH_IRThermalCamera_CalAtmosphericWaterVaporContribution(IRCamera->HumiditySetting, IRCamera->AmbientTemperatureSetting);
@@ -1966,6 +2096,16 @@ double RMH_IRThermalCamera_ReadPixelTemperature(ThermalCameraDevice::IRCameraDev
 			// The raw pixel value is temperature in deci-Kelvin (Kelvin x10) - see
 			// RMH_IRThermalCamera_LinearAutomaticGainControlTemp() for how this was confirmed.
 			PixelTemperature = ((double)PixelValue / 10.0) - 273.15;
+			// Compensate for the temperature correction
+			PixelTemperature = PixelTemperature + IRCamera->TemperatureCorrectionSetting;
+
+		break;
+
+		// Supported camera pool 7
+		case _SupportedThermalCameras_Pool_7:
+
+			// Raw value to temperature through the band radiance table - see RMH_IRThermalCamera_Pool7_RawToCelsius()
+			PixelTemperature = RMH_IRThermalCamera_Pool7_RawToCelsius(PixelValue);
 			// Compensate for the temperature correction
 			PixelTemperature = PixelTemperature + IRCamera->TemperatureCorrectionSetting;
 
@@ -2043,6 +2183,22 @@ double RMH_IRThermalCamera_ReadFramePixelTemperature(ThermalCameraDevice::IRCame
 
 		break;
 
+		// Supported camera pool 7
+		case _SupportedThermalCameras_Pool_7:
+
+			// Prevent array index overflow
+			if (ArrayIndex > (IRCamera->FrameWidth * (IRCamera->FrameHeight - IRCamera->FrameMetadataSize)) - 1) { ArrayIndex = 0; }
+
+			// Read the pixel data from the thermal frame data
+			PixelData = *(ThermalData + ArrayIndex);
+
+			// Raw value to temperature through the band radiance table - see RMH_IRThermalCamera_Pool7_RawToCelsius()
+			PixelTemperature = RMH_IRThermalCamera_Pool7_RawToCelsius(PixelData);
+			// Compensate for the temperature correction
+			PixelTemperature = PixelTemperature + IRCamera->TemperatureCorrectionSetting;
+
+		break;
+
 	}
 
 	// Return the pixel temperature 
@@ -2065,8 +2221,8 @@ void RMH_IRThermalCamera_WriteDataToVideoRecordingFilesSequence(unsigned short S
 			// Which supported camera pool is selected
 			switch (SupportedCameraPool) {
 
-				// Supported camera pools 1, 2, 4, 5 and 6
-				case _SupportedThermalCameras_Pool_1: case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6:
+				// Supported camera pools 1, 2, 4, 5, 6 and 7
+				case _SupportedThermalCameras_Pool_1: case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
 					// Write the RAW camera data frames to the video file
 					RMH_VideoFileRecording_WriteDataToFile(_VideoFileWriteObject_RecordingAnalysisModeFile, IRCamera.FrameWidth, IRCamera.FrameHeight, IRCameraFrameData);
@@ -2123,7 +2279,8 @@ bool RMH_IRThermalCamera_ConvertCapturedRawImageDataToSnapshotPNG(unsigned short
 		// at (FrameHeight - 1) falls past the real _SupporteredeThermalCameraPool6_RawFrameSizeBytes (98314)
 		// altogether - it lands in the buffer's unused padding tail, not over any real pixel data, so pool 6
 		// needs no re-encoding step of its own: saving &IRCameraFrameData[0] directly works like pools 1/2/4.
-		case _SupportedThermalCameras_Pool_1: case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_6:
+		// Pool 7 (HIKMICRO Mini3) is laid out like pool 4 (raw rows first, then metadata rows), so it is saved the same way.
+		case _SupportedThermalCameras_Pool_1: case _SupportedThermalCameras_Pool_2: case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
 			// Generate and write extra RAW metadata to the frame data array 
 			RMH_AnalysisMode_AddIDAndMetaDataToFrameArray(IRCamera.FrameWidth, IRCamera.FrameHeight, &IRCameraFrameData[0],
@@ -2246,6 +2403,7 @@ void RMH_IRThermalCamera_CalibrateThermalCamera() {
 	// and handles the events during camera calibration
 
 	// Which thermal camera pool is connected
+	// pool-coverage: skip 7 - no shutter (NUC) command is known for the HIKMICRO Mini3 yet
 	switch (IRCamera.ThermalCameraSupportPool) {
 
 		// Supported camera pool 1
@@ -2420,6 +2578,7 @@ void RMH_IRThermalCamera_ChangeThermalCameraTemperatureRange() {
 		case _SupportedThermalCamera_Victor328B:        SupportsHighTemperatureRangeFlag = _SupportedThermalCamera_Victor328B_SupportsHighRange; break;
 		case _SupportedThermalCamera_LODESTARL2:        SupportsHighTemperatureRangeFlag = _SupportedThermalCamera_LODESTARL2_SupportsHighRange; break;
 		case _SupportedThermalCamera_ThermalMasterP3:   SupportsHighTemperatureRangeFlag = _SupportedThermalCamera_ThermalMasterP3_SupportsHighRange; break;
+		case _SupportedThermalCamera_HIKMICROMini3:     SupportsHighTemperatureRangeFlag = _SupportedThermalCamera_HIKMICROMini3_SupportsHighRange; break;
 
 	}
 
@@ -2427,6 +2586,7 @@ void RMH_IRThermalCamera_ChangeThermalCameraTemperatureRange() {
 	if (SupportsHighTemperatureRangeFlag == true) {
 
 		// Which thermal camera pool is connected
+		// pool-coverage: skip 7 - the HIKMICRO Mini3 reports no high range, so this switch is never reached for it
 		switch (IRCamera.ThermalCameraSupportPool) {
 
 			// Supported camera pool 1
@@ -3039,6 +3199,13 @@ void RMH_IRThermalCamera_ThermalCameraInitialConnectionEvents_Pool4() {
 	if (IRCamera.ThermalCameraSupportPool == _SupportedThermalCameras_Pool_6) {
 		IRCamera.FrameWidthPixelOffset = _SupporteredeThermalCameraPool6_FrameWidthPixelOffset;
 		IRCamera.FrameHeightPixelOffset = _SupporteredeThermalCameraPool6_FrameHeightPixelOffset;
+	}
+
+	// Pool 7 (HIKMICRO Mini3): the raw rows start at the top of the frame - Pool 4's 194 row offset would skip
+	// two thirds of the image and read the metadata and zero rows as image data instead.
+	if (IRCamera.ThermalCameraSupportPool == _SupportedThermalCameras_Pool_7) {
+		IRCamera.FrameWidthPixelOffset = _SupporteredeThermalCameraPool7_FrameWidthPixelOffset;
+		IRCamera.FrameHeightPixelOffset = _SupporteredeThermalCameraPool7_FrameHeightPixelOffset;
 	}
 
 	// Write GUI status message
@@ -3836,10 +4003,10 @@ void RMH_IRThermalCamera_ConnectToThermalCameraOrAnalysisMode() {
 
 					break;
 
-					// Supported thermal camera pools 4, 5 and 6
-					case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6:
+					// Supported thermal camera pools 4, 5, 6 and 7
+					case _SupportedThermalCameras_Pool_4: case _SupportedThermalCameras_Pool_5: case _SupportedThermalCameras_Pool_6: case _SupportedThermalCameras_Pool_7:
 
-						// Handle the events, sequences and actions to be performed after connecting to a pool 4/5/6 thermal camera
+						// Handle the events, sequences and actions to be performed after connecting to a pool 4/5/6/7 thermal camera
 						RMH_IRThermalCamera_ThermalCameraInitialConnectionEvents_Pool4();
 
 					break;
