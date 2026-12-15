@@ -30,6 +30,7 @@ Device names come from `src/RMH_SupportedIRCameras_Resources.h`.
 | LODESTAR L2 | `USB Camera` | 2 |
 | **Thermal Master P3** | *(not DirectShow — see below)* | 5 |
 | **Thermal Master THOR001** | `THOR001` | 6 |
+| HIKMICRO Mini3 | `UVC Camera` | 7 |
 | Snapshot Analysis / Recording Analysis | (no camera — works on saved data) | — |
 
 ### Thermal Master P3 (Pool 5): not a DirectShow camera
@@ -85,6 +86,22 @@ skip it. There is no second (metadata/display) block like Pool 2/4's sensors, so
 max/min/center pixel values by scanning it directly (Pool 2/4/5 also do this; there is no camera-embedded
 metadata being read there either, despite the name "ReadCalFrameMetaData").
 
+### HIKMICRO Mini3 (Pool 7): raw data in an extra-tall YUY2 mode
+
+The Mini3 (USB `2BDF:0102`) is a standard UVC device (`usbvideo.sys`) that shows up as **"UVC Camera"**. Its sensor is
+384 x 288. Besides ordinary video (NV12 384 x 288, MJPEG, H.264) it offers YUY2 modes with more rows than the sensor
+has - 384 x 292, 330, 512, 590 and 600, all at 50 fps - which carry raw 16 bit sensor data instead of a picture (in OBS
+they show as a contoured green image, the look of 16 bit values displayed as 8 bit). Pool 7 opens 384 x 292 and treats
+it as 288 rows of raw pixel values followed by 4 metadata rows, like Pool 4's layout.
+
+Confirmed against raw captures: rows 0 - 287 are the raw image, rows 288 - 289 metadata, rows 290 - 291 zero.
+
+The raw value is linear in black body radiance over 8 - 14 um, not in temperature: Raw = A + B * L(T).
+`RMH_IRThermalCamera_Pool7_RawToCelsius()` inverts this through a 65536 entry table. A and B were fitted to four
+HIKMICRO Analyzer readings of one scene (20.5 - 102.5 C), with a fit error under 0.15 C over that range; above about
+100 C it is untested. The offset A drifts slightly with the camera's own temperature (about 0.5 C seen between two
+captures). There is no known shutter (NUC) or range-switch command yet.
+
 ## Verification status
 
 | Camera | Status |
@@ -92,6 +109,7 @@ metadata being read there either, despite the name "ReadCalFrameMetaData").
 | Thermal Master P2 Pro (USB `0BDA:5830`, shows as "USB Camera") | **works** — select *InfiRay Or Thermal Master P2Pro* |
 | Thermal Master P3 (USB `3474:45A2`) | **works** — select *Thermal Master P3*. Not a DirectShow camera; see the Pool 5 section above. Requires the stock WinUSB driver from the vendor installer (`P3.inf`) to be bound — no driver changes needed beyond what the vendor's own installer already sets up. |
 | Thermal Master THOR001 (USB `1D6B:1102`, composite device, shows as "THOR001") | **works** — select *Thermal Master THOR001*. A real UVC camera with a mislabeled format; see the Pool 6 section above. |
+| HIKMICRO Mini3 (USB `2BDF:0102`, shows as "UVC Camera") | **in progress** - select *HIKMICRO Mini3*. Raw frame layout and temperature conversion checked offline against captures and HIKMICRO Analyzer (20 - 103 C); not yet run in the program itself. See the Pool 7 section above. |
 | all others | untested in this repository |
 
 ## If your camera is not found
